@@ -1,9 +1,3 @@
-Early alpha project. Initial hardware bring-up targets the **Huawei MateBook E Go (Snapdragon 8cx Gen 3)**.
-
-```text
-UEFI Firmware ──► A64CorePkg (UEFI) ──► A64CoreMonitor (EL2) ──► ARM64e XNU + Kexts
-```
-
 ### Core
 
 | Repository | Description | License |
@@ -38,7 +32,7 @@ UEFI Firmware ──► A64CorePkg (UEFI) ──► A64CoreMonitor (EL2) ──�
 
 ### Status
 
-Current bring-up status on **Huawei MateBook E Go (Snapdragon 8cx Gen 3)**:
+Current bring-up status on **Huawei MateBook E Go (Snapdragon 8cx Gen 3)** with **macOS Tahoe 26.6.2** and **M1 T8103 XNU Kernel**:
 
 | Component | Status | Notes |
 | --- | :---: | --- |
