@@ -1,0 +1,77 @@
+name: Kext CI
+
+on:
+  workflow_call:
+    inputs:
+      kext_name:
+        description: Kext bundle name (without .kext suffix)
+        required: true
+        type: string
+      has_unit_tests:
+        description: Whether the repository provides host unit tests via make test
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build ${{ inputs.kext_name }}
+        run: make all
+
+      - name: Stage kext artifact
+        run: |
+          mkdir -p dist
+          cp -R "build/${{ inputs.kext_name }}.kext" dist/
+          (cd dist && find "${{ inputs.kext_name }}.kext" -type f | sort | xargs shasum -a 256 > SHA256SUMS)
+
+      - name: Upload kext artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.kext_name }}
+          path: dist
+          retention-days: 30
+
+  unit-test:
+    if: ${{ inputs.has_unit_tests }}
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install LLVM 23
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-23 libclang-rt-23-dev
+
+      - name: Run sanitized host unit tests
+        run: |
+          /usr/lib/llvm-23/bin/clang++ --version
+          make SDK=/dev/null CXX=/usr/lib/llvm-23/bin/clang++ \
+            TEST_CXXFLAGS="-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all" \
+            test
+
+  format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install clang-format 23
+        run: |
+          pipx install 'clang-format>=23,<24'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check code formatting
+        run: |
+          clang-format --version
+          make SDK=/dev/null fmt-check
